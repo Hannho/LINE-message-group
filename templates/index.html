@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LINE 群組訊息監聽紀錄</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+        }
+        header {
+            background: #0f172a;
+            color: #fff;
+            padding: 14px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+        .layout {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            height: calc(100vh - 55px);
+        }
+        .sidebar {
+            background: #fff;
+            border-right: 1px solid #e2e8f0;
+            overflow-y: auto;
+            padding: 12px;
+        }
+        .group-item {
+            display: block;
+            text-decoration: none;
+            color: inherit;
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            border: 1px solid #e2e8f0;
+            transition: all 0.15s;
+        }
+        .group-item:hover { background: #f8fafc; }
+        .group-item.active {
+            background: #eff6ff;
+            border-color: #3b82f6;
+        }
+        .group-name {
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            line-height: 1.4;
+        }
+        .group-title-text { flex: 1; min-width: 0; word-break: break-word; }
+        .group-badges { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+        .group-meta { font-size: 12px; color: #64748b; display: flex; justify-content: space-between; }
+        .group-preview {
+            font-size: 12px;
+            color: #475569;
+            margin-top: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .main {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .toolbar {
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 24px 24px;
+        }
+        .messages-inner {
+            max-width: 1040px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .chat-legend {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: 8px;
+            margin-bottom: 4px;
+        }
+        .chat-legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .dot-client { width: 10px; height: 10px; border-radius: 3px; background: #fff; border: 1px solid #cbd5e1; display: inline-block; }
+        .dot-lawyer { width: 10px; height: 10px; border-radius: 3px; background: #bae6fd; border: 1px solid #7dd3fc; display: inline-block; }
+        .msg-card {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 16px;
+            width: 100%;
+            max-width: 720px;
+            align-self: flex-start;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .msg-card.lawyer-msg {
+            align-self: flex-end;
+            background: #f0f9ff;
+            border-color: #bae6fd;
+        }
+        .msg-card.system {
+            align-self: center;
+            background: #f8fafc;
+            border-style: dashed;
+            color: #475569;
+            font-size: 13px;
+            max-width: 600px;
+            text-align: center;
+            box-shadow: none;
+        }
+        .msg-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 6px;
+            font-size: 12px;
+            color: #64748b;
+            flex-wrap: wrap;
+        }
+        .sender { font-weight: 700; color: #0284c7; font-size: 13px; }
+        .msg-body { font-size: 14px; line-height: 1.6; word-break: break-word; }
+        .msg-text { white-space: pre-wrap; }
+        .msg-img { max-width: 320px; border-radius: 8px; margin-top: 6px; border: 1px solid #e2e8f0; }
+        .btn {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #334155;
+            cursor: pointer;
+        }
+        .btn.pri { background: #0284c7; color: #fff; border-color: #0284c7; }
+        .badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .badge.active { background: #dcfce7; color: #166534; }
+        .badge.left { background: #fee2e2; color: #991b1b; }
+        .badge.pending { background: #fef3c7; color: #92400e; }
+        .badge.alerted { background: #ede9fe; color: #5b21b6; }
+        .badge.lawyer { background: #dbeafe; color: #1e40af; margin-left: 6px; }
+        .mini-btn {
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            cursor: pointer;
+            margin-left: 6px;
+        }
+        .mini-btn:hover { background: #e2e8f0; }
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal-card {
+            background: #fff;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 560px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 22px 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+        }
+        .modal-card h2 { margin: 0 0 14px 0; font-size: 18px; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+        .form-group input[type="text"],
+        .form-group input[type="number"],
+        .form-group input[type="password"] {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: inherit;
+        }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .form-hint { font-size: 11px; color: #64748b; margin-top: 3px; }
+        .status-msg { font-size: 13px; padding: 8px 10px; border-radius: 6px; margin-bottom: 12px; display: none; }
+        .status-msg.ok { display: block; background: #dcfce7; color: #166534; }
+        .status-msg.err { display: block; background: #fee2e2; color: #991b1b; }
+        @media (max-width: 768px) {
+            .layout { grid-template-columns: 1fr; height: auto; }
+            .sidebar { max-height: 260px; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>📡 LINE 群組訊息監聽系統（獨立版）</h1>
+    <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:12px;color:#94a3b8;">共監聽 {{ groups|length }} 個群組</span>
+        <button type="button" class="btn pri" onclick="openSettingsModal()">⚙️ 逾時寄信設定</button>
+    </div>
+</header>
+
+<div class="layout">
+    <aside class="sidebar">
+        {% if groups %}
+            {% for g in groups %}
+            <a href="/?group_id={{ g.group_id }}{% if token %}&token={{ token }}{% endif %}"
+               class="group-item {% if g.group_id == active_gid %}active{% endif %}">
+                <div class="group-name">
+                    <span class="group-title-text">{{ g.group_name or g.group_id }}</span>
+                    <span class="group-badges">
+                        {% if g.status == 'ACTIVE' %}
+                        <span class="badge active">監聽中</span>
+                        {% else %}
+                        <span class="badge left">已離開</span>
+                        {% endif %}
+                        {% if g.alert_sent_at %}
+                        <span class="badge alerted">已寄信提醒</span>
+                        {% elif g.pending_reply_since %}
+                        <span class="badge pending">待回覆</span>
+                        {% endif %}
+                    </span>
+                </div>
+                <div class="group-meta">
+                    <span>訊息數：{{ g.message_count or 0 }}</span>
+                    <span>{{ g.last_message_at.strftime('%m/%d %H:%M') if g.last_message_at else '' }}</span>
+                </div>
+                {% if g.last_message_preview %}
+                <div class="group-preview">{{ g.last_message_preview }}</div>
+                {% endif %}
+            </a>
+            {% endfor %}
+        {% else %}
+            <div style="padding:20px;text-align:center;color:#64748b;font-size:13px;">
+                尚無任何群組紀錄。<br><br>請將 LINE 官方帳號加入任一群組並發送訊息測試。
+            </div>
+        {% endif %}
+    </aside>
+
+    <main class="main">
+        {% if selected_group %}
+        <div class="toolbar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:16px;">{{ selected_group.group_name }}</strong>
+                {% if selected_group.alert_sent_at %}
+                <span class="badge alerted">已寄信提醒律師</span>
+                {% elif selected_group.pending_reply_since %}
+                <span class="badge pending">待律師回覆（{{ selected_group.pending_reply_since.strftime('%H:%M') }} 起）</span>
+                {% elif selected_group.status == 'ACTIVE' %}
+                <span class="badge active">目前無待回覆</span>
+                {% endif %}
+                <span style="font-size:12px;color:#64748b;">ID: <code>{{ selected_group.group_id }}</code></span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+                <form method="get" action="/" style="display:flex;gap:6px;margin:0;">
+                    <input type="hidden" name="group_id" value="{{ selected_group.group_id }}">
+                    {% if token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
+                    <input type="text" name="q" value="{{ keyword }}" placeholder="搜尋訊息或發話者..."
+                           style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                    <button type="submit" class="btn">搜尋</button>
+                </form>
+                <a href="/api/groups/{{ selected_group.group_id }}/export.csv{% if token %}?token={{ token }}{% endif %}" class="btn pri">⬇ 匯出 CSV</a>
+            </div>
+        </div>
+
+        <div class="messages">
+            <div class="messages-inner">
+                <div class="chat-legend">
+                    <span><i class="dot-client"></i> 左側：客戶／其他成員訊息</span>
+                    <span><i class="dot-lawyer"></i> 右側：律師回覆訊息</span>
+                </div>
+            {% for m in messages %}
+            <div class="msg-card {% if m.message_type == 'SYSTEM' %}system{% elif m.sender_line_id in lawyer_user_ids %}lawyer-msg{% endif %}">
+                <div class="msg-header">
+                    <span>
+                        <span class="sender">{{ m.sender_name or '未知成員' }}</span>
+                        {% if m.sender_line_id and m.sender_line_id != 'SYSTEM' %}
+                            <code style="font-size:11px;color:#64748b;margin-left:6px;">{{ m.sender_line_id }}</code>
+                            {% if m.sender_line_id in lawyer_user_ids %}
+                            <span class="badge lawyer">律師</span>
+                            {% else %}
+                            <button type="button" class="mini-btn" onclick="addLawyerId('{{ m.sender_line_id }}')">+ 設為律師</button>
+                            {% endif %}
+                        {% endif %}
+                    </span>
+                    <span>{{ m.created_at.strftime('%Y-%m-%d %H:%M:%S') if m.created_at else '' }}</span>
+                </div>
+                <div class="msg-body">
+                    {% if m.message_type == 'IMAGE' and m.saved_filename %}
+                        <a href="/files/{{ m.saved_filename }}{% if token %}?token={{ token }}{% endif %}" target="_blank">
+                            <img src="/files/{{ m.saved_filename }}{% if token %}?token={{ token }}{% endif %}" class="msg-img" alt="群組圖片">
+                        </a>
+                    {% elif m.message_type == 'FILE' and m.saved_filename %}
+                        <div>📎 檔案：<b>{{ m.content }}</b></div>
+                        <div style="margin-top:6px;">
+                            <a href="/files/{{ m.saved_filename }}{% if token %}?token={{ token }}{% endif %}" target="_blank" class="btn">下載／檢視檔案 ↗</a>
+                        </div>
+                    {% else %}<div class="msg-text">{{ m.content }}</div>{% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div style="text-align:center;color:#64748b;padding:40px;">此群組尚無符合條件的訊息紀錄</div>
+            {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div style="margin:auto;text-align:center;color:#64748b;">請從左側選擇一個群組查看監聽紀錄</div>
+        {% endif %}
+    </main>
+</div>
+
+<div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="modal-card">
+        <h2>⚙️ 群組逾時未回覆通知設定</h2>
+        <div id="settingsStatus" class="status-msg"></div>
+
+        <div class="form-group">
+            <label>律師／內部人員 LINE User ID（多位請用半形逗號分隔）</label>
+            <input type="text" id="cfgLawyerIds" placeholder="例如：U1234567890abcdef..., U0987654321...">
+            <div class="form-hint">提示：也可直接在訊息紀錄旁點擊「+ 設為律師」自動加入。</div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>未回覆逾時門檻（分鐘）</label>
+                <input type="number" id="cfgTimeoutMin" min="1" value="30">
+            </div>
+            <div class="form-group">
+                <label>背景檢查頻率（秒）</label>
+                <input type="number" id="cfgCheckSec" min="10" value="60">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>律師收件信箱（多位請用半形逗號分隔）</label>
+            <input type="text" id="cfgLawyerEmail" placeholder="lawyer@example.com">
+        </div>
+
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:14px 0;">
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>SMTP 伺服器</label>
+                <input type="text" id="cfgSmtpHost" placeholder="smtp.gmail.com">
+            </div>
+            <div class="form-group">
+                <label>SMTP 埠號 (Port)</label>
+                <input type="number" id="cfgSmtpPort" value="587">
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>SMTP 寄件帳號</label>
+                <input type="text" id="cfgSmtpUser" placeholder="your_sender@gmail.com">
+            </div>
+            <div class="form-group">
+                <label>SMTP 密碼／應用程式密碼</label>
+                <input type="password" id="cfgSmtpPassword" placeholder="留空表示維持原密碼">
+            </div>
+        </div>
+
+        <div class="form-row" style="align-items:center;">
+            <div class="form-group">
+                <label>寄件者顯示信箱（選填，預設同帳號）</label>
+                <input type="text" id="cfgSmtpFrom" placeholder="選填">
+            </div>
+            <div class="form-group" style="margin-top:14px;">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" id="cfgSmtpSsl"> 使用 SSL (Port 465)
+                </label>
+            </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;">
+            <button type="button" class="btn" onclick="sendTestEmail()">✉️ 寄送測試信</button>
+            <div style="display:flex;gap:8px;">
+                <button type="button" class="btn" onclick="closeSettingsModal()">關閉</button>
+                <button type="button" class="btn pri" onclick="saveSettings()">💾 儲存設定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const VIEWER_TOKEN = {{ token|tojson }};
+function apiUrl(path) {
+    return VIEWER_TOKEN ? `${path}?token=${encodeURIComponent(VIEWER_TOKEN)}` : path;
+}
+function showStatus(msg, isOk) {
+    const el = document.getElementById("settingsStatus");
+    el.textContent = msg;
+    el.className = "status-msg " + (isOk ? "ok" : "err");
+}
+async function openSettingsModal() {
+    document.getElementById("settingsModal").classList.add("open");
+    document.getElementById("settingsStatus").className = "status-msg";
+    try {
+        const res = await fetch(apiUrl("/api/settings"));
+        const data = await res.json();
+        document.getElementById("cfgLawyerIds").value = data.lawyer_user_ids || "";
+        document.getElementById("cfgTimeoutMin").value = data.timeout_minutes || 30;
+        document.getElementById("cfgCheckSec").value = data.check_interval_seconds || 60;
+        document.getElementById("cfgLawyerEmail").value = data.lawyer_email || "";
+        document.getElementById("cfgSmtpHost").value = data.smtp_host || "smtp.gmail.com";
+        document.getElementById("cfgSmtpPort").value = data.smtp_port || 587;
+        document.getElementById("cfgSmtpUser").value = data.smtp_user || "";
+        document.getElementById("cfgSmtpPassword").value = "";
+        document.getElementById("cfgSmtpPassword").placeholder = data.has_smtp_password ? "已設定密碼（留空表示不修改）" : "請輸入應用程式密碼";
+        document.getElementById("cfgSmtpFrom").value = data.smtp_from || "";
+        document.getElementById("cfgSmtpSsl").checked = !!data.smtp_use_ssl;
+    } catch (e) {
+        showStatus("載入設定失敗：" + e, false);
+    }
+}
+function closeSettingsModal() {
+    document.getElementById("settingsModal").classList.remove("open");
+}
+async function saveSettings() {
+    const payload = {
+        lawyer_user_ids: document.getElementById("cfgLawyerIds").value.trim(),
+        timeout_minutes: parseInt(document.getElementById("cfgTimeoutMin").value, 10) || 30,
+        check_interval_seconds: parseInt(document.getElementById("cfgCheckSec").value, 10) || 60,
+        lawyer_email: document.getElementById("cfgLawyerEmail").value.trim(),
+        smtp_host: document.getElementById("cfgSmtpHost").value.trim(),
+        smtp_port: parseInt(document.getElementById("cfgSmtpPort").value, 10) || 587,
+        smtp_user: document.getElementById("cfgSmtpUser").value.trim(),
+        smtp_password: document.getElementById("cfgSmtpPassword").value,
+        smtp_from: document.getElementById("cfgSmtpFrom").value.trim(),
+        smtp_use_ssl: document.getElementById("cfgSmtpSsl").checked
+    };
+    try {
+        const res = await fetch(apiUrl("/api/settings"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "儲存失敗");
+        showStatus("設定已儲存並立即生效！", true);
+        setTimeout(() => location.reload(), 700);
+    } catch (e) {
+        showStatus(e.message, false);
+    }
+}
+async function sendTestEmail() {
+    showStatus("正在寄送測試信，請稍候...", true);
+    try {
+        const res = await fetch(apiUrl("/api/settings/test-email"), { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "寄信失敗");
+        showStatus(data.message || "測試信已寄出！", true);
+    } catch (e) {
+        showStatus(e.message, false);
+    }
+}
+async function addLawyerId(userId) {
+    try {
+        const res = await fetch(apiUrl("/api/settings"));
+        const cur = await res.json();
+        const existing = (cur.lawyer_user_ids || "").split(",").map(s => s.trim()).filter(Boolean);
+        if (!existing.includes(userId)) {
+            existing.push(userId);
+        }
+        const saveRes = await fetch(apiUrl("/api/settings"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lawyer_user_ids: existing.join(", ") })
+        });
+        if (!saveRes.ok) throw new Error("更新律師名單失敗");
+        location.reload();
+    } catch (e) {
+        alert(e.message);
+    }
+}
+</script>
+</body>
+</html>
